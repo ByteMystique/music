@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AR Music Visualizer</title>
+    <meta name="description"
+        content="Real-time AR music visualizer — bass pulses, spark particles, and beat rings overlaid on your camera.">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+
+    <!-- Camera background -->
+    <video id="camera-feed" autoplay playsinline muted></video>
+
+    <!-- Three.js overlay -->
+    <canvas id="visualizer"></canvas>
+
+    <!-- Status badge -->
+    <div id="viz-badge"><span class="dot"></span>LIVE AR</div>
+
+    <!-- Welcome / file picker screen -->
+    <div id="welcome-screen">
+        <h1 class="welcome-title">AR Music Visualizer</h1>
+        <p class="welcome-subtitle">Drop a song to see your music come alive in AR</p>
+
+        <label for="file-input" id="drop-zone" class="drop-zone">
+            <div class="drop-zone-icon">🎵</div>
+            <div class="drop-zone-text">Drop audio file here</div>
+            <div class="drop-zone-hint">or click to browse · MP3, WAV, OGG, FLAC</div>
+        </label>
+
+        <input type="file" id="file-input" accept="audio/*" />
+    </div>
+
+    <!-- Overlay UI -->
+    <div id="ui-overlay">
+
+        <!-- Song info -->
+        <div id="song-info">
+            <div id="song-name">—</div>
+            <div id="song-time">0:00 / 0:00</div>
+        </div>
+
+        <!-- Seek bar -->
+        <div id="seek-bar-wrap">
+            <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1" />
+        </div>
+
+        <!-- Effect toggles tray -->
+        <div id="effects-tray">
+            <button id="btn-bass" class="fx-btn active" title="Bass Pulse">🟣 Bass</button>
+            <button id="btn-sparks" class="fx-btn active" title="High-Pitch Sparks">✨ Sparks</button>
+            <button id="btn-rings" class="fx-btn active" title="Beat Rings">💫 Rings</button>
+            <button id="btn-spectrum" class="fx-btn active" title="Spectrum Ring">🌈 Spectrum</button>
+            <button id="btn-tunnel" class="fx-btn active" title="Waveform Tunnel">🌀 Tunnel</button>
+            <button id="btn-terrain" class="fx-btn active" title="Frequency Terrain">🏔️ Terrain</button>
+            <button id="btn-field" class="fx-btn active" title="Ambient Field">🌌 Field</button>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div id="controls">
+        <button id="btn-play" class="ctrl-btn" title="Play / Pause">▶</button>
+
+        <div class="ctrl-divider"></div>
+
+        <div class="volume-wrap">
+            <span>🔊</span>
+            <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.8" />
+        </div>
+
+        <div class="ctrl-divider"></div>
+
+        <button id="btn-new" class="ctrl-btn" title="Load new song">📂</button>
+    </div>
+
+    </div>
+
+    <!-- Inline fallback: ensures file picker works even if module scripts fail -->
+    <script>
+        // This runs immediately, no module dependency
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('[AR Visualizer] Page loaded, binding fallback listeners...');
+            var dropZone = document.getElementById('drop-zone');
+            var fileInput = document.getElementById('file-input');
+
+            // Extra click handler as backup (label should handle it, but just in case)
+            if (dropZone && fileInput) {
+                dropZone.addEventListener('click', function (e) {
+                    console.log('[AR Visualizer] Drop zone clicked');
+                    fileInput.click();
+                });
+            }
+
+            if (fileInput) {
+                fileInput.addEventListener('change', function (e) {
+                    console.log('[AR Visualizer] File selected:', e.target.files[0] && e.target.files[0].name);
+                });
+            }
+        });
+    </script>
+
+    <!-- Main app (module) -->
+    <script type="module" src="app.js"></script>
+
+</body>
+
+</html>
