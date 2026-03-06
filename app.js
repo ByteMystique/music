@@ -1,17 +1,19 @@
 import { AudioEngine } from './audio.js';
-import { Renderer } from './renderer.js';
-import { BassPulse, HighPitchSparks, BeatRing } from './effects.js';
-import { SpectrumRing, WaveformTunnel, FrequencyTerrain, AmbientField } from './effects2.js';
 
 /* ====================================================================
-   App — Wires audio ↔ renderer ↔ effects ↔ UI
+   App — Audio engine + UI wiring for A-Frame VR/AR Music Visualizer
+
+   A-Frame handles the render loop and WebXR session management.
+   This module:
+     1. Creates the AudioEngine and exposes it as window.audioEngine
+        so the audio-driver A-Frame component can pump data each frame.
+     2. Wires up the 2D overlay UI (song picker, controls, seek, etc.).
+     3. Toggles A-Frame component attributes for effect on/off buttons.
    ==================================================================== */
 
 class App {
     constructor() {
         this.audio = new AudioEngine();
-        this.renderer = null;
-        this.effects = {};
         this._songLoaded = false;
     }
 
@@ -20,35 +22,36 @@ class App {
     /* ---------------------------------------------------------------- */
 
     async init() {
-        // --- UI bindings first (so clicks work immediately) ---
+        // Expose audio engine globally — the audio-driver A-Frame component reads this
+        window.audioEngine = this.audio;
+
+        // UI bindings
         this._bindUI();
 
-        // --- Load song library ---
+        // Song library
         this._loadSongLibrary();
 
-        // --- Three.js renderer ---
-        const canvas = document.getElementById('visualizer');
-        this.renderer = new Renderer(canvas);
-
-        // --- Effects ---
-        const scene = this.renderer.scene;
-        this.effects = {
-            bass: new BassPulse(scene),
-            sparks: new HighPitchSparks(scene),
-            rings: new BeatRing(scene),
-            spectrum: new SpectrumRing(scene),
-            tunnel: new WaveformTunnel(scene),
-            terrain: new FrequencyTerrain(scene),
-            field: new AmbientField(scene),
-        };
-
-        // --- Render loop ---
-        this.renderer.start((dt) => this._frame(dt));
-
-        // --- Camera (non-blocking — runs in background) ---
+        // Camera feed (fallback for non-WebXR browsers)
         this._startCamera().catch((err) =>
             console.warn('Camera init failed:', err)
         );
+
+        // Listen for VR/AR mode changes
+        var scene = document.getElementById('aframe-scene');
+        if (scene) {
+            scene.addEventListener('enter-vr', function () {
+                console.log('[Visualizer] Entered immersive VR/AR mode');
+                // Hide camera feed in immersive mode (WebXR handles passthrough in AR)
+                document.getElementById('camera-feed').style.display = 'none';
+            });
+            scene.addEventListener('exit-vr', function () {
+                console.log('[Visualizer] Exited immersive mode');
+                document.getElementById('camera-feed').style.display = '';
+            });
+        }
+
+        // Start HUD update loop (runs outside A-Frame tick for 2D overlay)
+        this._startHUDLoop();
     }
 
     /* ---------------------------------------------------------------- */
@@ -68,7 +71,7 @@ class App {
             }
 
             songList.innerHTML = '';
-            songs.forEach((song, i) => {
+            songs.forEach((song) => {
                 const card = document.createElement('div');
                 card.className = 'song-card';
                 card.innerHTML = `
@@ -85,9 +88,9 @@ class App {
                 songList.appendChild(card);
             });
 
-            console.log(`[AR Visualizer] Loaded ${songs.length} songs from library`);
+            console.log(`[Visualizer] Loaded ${songs.length} songs from library`);
         } catch (err) {
-            console.warn('[AR Visualizer] Could not load songs.json:', err);
+            console.warn('[Visualizer] Could not load songs.json:', err);
             songList.innerHTML = '<div class="song-loading">Could not load song library</div>';
         }
     }
@@ -100,7 +103,7 @@ class App {
     }
 
     /* ---------------------------------------------------------------- */
-    /*  Camera                                                           */
+    /*  Camera (non-WebXR fallback)                                      */
     /* ---------------------------------------------------------------- */
 
     async _startCamera() {
@@ -119,32 +122,22 @@ class App {
     }
 
     /* ---------------------------------------------------------------- */
-    /*  Per-frame                                                        */
+    /*  HUD / time updates (via requestAnimationFrame, not A-Frame tick) */
     /* ---------------------------------------------------------------- */
 
-    _frame(dt) {
-        this.audio.update();
-
-        const audioData = {
-            bass: this.audio.getBassEnergy(),
-            mid: this.audio.getMidEnergy(),
-            high: this.audio.getHighEnergy(),
-            beat: this.audio.getBeatDetected(),
-            frequency: this.audio.getFrequencyData(),
+    _startHUDLoop() {
+        const loop = () => {
+            requestAnimationFrame(loop);
+            if (this._songLoaded) {
+                this._updateTimeUI();
+                this._updateDebugHUD(window.audioData);
+            }
         };
-
-        for (const fx of Object.values(this.effects)) {
-            fx.update(audioData, dt);
-        }
-
-        // Update seek bar & time display
-        this._updateTimeUI();
-
-        // Debug HUD — shows live audio values
-        this._updateDebugHUD(audioData);
+        requestAnimationFrame(loop);
     }
 
     _updateDebugHUD(data) {
+        if (!data) return;
         let hud = document.getElementById('debug-hud');
         if (!hud) {
             hud = document.createElement('div');
@@ -159,29 +152,23 @@ class App {
             document.body.appendChild(hud);
         }
         const bar = (v) => {
-            const n = Math.round(v * 20);
+            const n = Math.round((v || 0) * 20);
             return '█'.repeat(n) + '░'.repeat(20 - n);
         };
         hud.innerHTML =
-            `🎵 BASS  ${bar(data.bass)} ${(data.bass).toFixed(2)}<br>` +
-            `🎶 MID   ${bar(data.mid)} ${(data.mid).toFixed(2)}<br>` +
-            `✨ HIGH  ${bar(data.high)} ${(data.high).toFixed(2)}<br>` +
+            `🎵 BASS  ${bar(data.bass)} ${(data.bass || 0).toFixed(2)}<br>` +
+            `🎶 MID   ${bar(data.mid)} ${(data.mid || 0).toFixed(2)}<br>` +
+            `✨ HIGH  ${bar(data.high)} ${(data.high || 0).toFixed(2)}<br>` +
             `💥 BEAT  ${data.beat ? '<span style="color:#22c55e">● HIT</span>' : '<span style="color:#555">○ ---</span>'}`;
     }
 
     /* ---------------------------------------------------------------- */
-    /*  UI                                                               */
+    /*  UI Bindings                                                      */
     /* ---------------------------------------------------------------- */
 
     _bindUI() {
         const fileInput = document.getElementById('file-input');
         const dropZone = document.getElementById('drop-zone');
-        const welcome = document.getElementById('welcome-screen');
-        const controls = document.getElementById('controls');
-        const songInfo = document.getElementById('song-info');
-        const songName = document.getElementById('song-name');
-        const seekWrap = document.getElementById('seek-bar-wrap');
-        const badge = document.getElementById('viz-badge');
 
         // --- File select ---
         dropZone.addEventListener('click', () => fileInput.click());
@@ -222,25 +209,30 @@ class App {
             }
         });
 
-        // --- Effect toggles (generic for all effects) ---
+        // --- Effect toggles (toggle A-Frame component 'enabled' property) ---
         const effectMap = {
-            'btn-bass': 'bass',
-            'btn-sparks': 'sparks',
-            'btn-rings': 'rings',
-            'btn-spectrum': 'spectrum',
-            'btn-tunnel': 'tunnel',
-            'btn-terrain': 'terrain',
-            'btn-field': 'field',
+            'btn-bass':     { entity: '#fx-bass',     component: 'bass-pulse' },
+            'btn-sparks':   { entity: '#fx-sparks',   component: 'high-sparks' },
+            'btn-rings':    { entity: '#fx-rings',    component: 'beat-ring' },
+            'btn-spectrum': { entity: '#fx-spectrum',  component: 'spectrum-ring' },
+            'btn-tunnel':   { entity: '#fx-tunnel',   component: 'waveform-tunnel' },
+            'btn-terrain':  { entity: '#fx-terrain',  component: 'frequency-terrain' },
+            'btn-field':    { entity: '#fx-field',    component: 'ambient-field' },
         };
-        Object.entries(effectMap).forEach(([btnId, fxKey]) => {
+
+        Object.entries(effectMap).forEach(([btnId, { entity, component }]) => {
             const btn = document.getElementById(btnId);
             if (btn) {
                 btn.addEventListener('click', (e) => {
-                    const fx = this.effects[fxKey];
-                    if (fx) {
-                        fx.enabled = !fx.enabled;
-                        e.currentTarget.classList.toggle('active', fx.enabled);
-                    }
+                    const el = document.querySelector(entity);
+                    if (!el) return;
+                    const compData = el.getAttribute(component);
+                    const currentlyEnabled = compData && compData.enabled !== undefined
+                        ? compData.enabled
+                        : true;
+                    const newEnabled = !currentlyEnabled;
+                    el.setAttribute(component, 'enabled', newEnabled);
+                    e.currentTarget.classList.toggle('active', newEnabled);
                 });
             }
         });

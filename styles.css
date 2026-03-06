@@ -1,5 +1,6 @@
 /* ============================================================
-   AR Music Visualizer — Styles
+   VR/AR Music Visualizer — Styles
+   A-Frame + DOM overlay layout
    ============================================================ */
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
@@ -33,7 +34,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---- Camera & Canvas layers ---- */
+/* ---- Camera & A-Frame layers ---- */
 
 #camera-feed {
   position: fixed;
@@ -46,18 +47,26 @@ body {
   /* mirror for selfie-cam feel */
 }
 
-#visualizer {
-  position: fixed;
+/* A-Frame scene — sits over the camera feed */
+#aframe-scene {
+  position: fixed !important;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100% !important;
+  height: 100% !important;
   z-index: 1;
-  pointer-events: none;
 }
 
-/* ---- Overlay UI ---- */
+/* Ensure the A-Frame canvas fills the scene element */
+#aframe-scene .a-canvas {
+  position: fixed !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
 
-#ui-overlay {
+/* ---- DOM Overlay (all 2D UI) ---- */
+
+#dom-overlay {
   position: fixed;
   inset: 0;
   z-index: 10;
@@ -67,6 +76,26 @@ body {
   justify-content: flex-end;
   align-items: center;
   padding: 20px;
+}
+
+/* Allow specific children to receive clicks */
+#dom-overlay #welcome-screen,
+#dom-overlay #controls,
+#dom-overlay #effects-tray,
+#dom-overlay #seek-bar-wrap,
+#dom-overlay #viz-badge {
+  pointer-events: auto;
+}
+
+/* ---- Overlay UI ---- */
+
+#ui-overlay {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
 }
 
 /* ---- Welcome / Drop Zone ---- */
@@ -103,6 +132,14 @@ body {
   font-size: 1rem;
   color: var(--text-secondary);
   margin-bottom: 28px;
+}
+
+.vr-hint {
+  margin-top: 20px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  text-align: center;
+  opacity: 0.7;
 }
 
 /* ---- Song Library ---- */
@@ -551,6 +588,27 @@ body {
   background: var(--accent);
   color: #fff;
   box-shadow: 0 0 12px var(--accent-glow);
+}
+
+/* ---- A-Frame VR/AR button overrides ---- */
+
+.a-enter-vr-button,
+.a-enter-ar-button {
+  z-index: 15 !important;
+  border-radius: 12px !important;
+  background: var(--bg-glass) !important;
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-glass) !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 0.8rem !important;
+  transition: all 0.2s ease !important;
+}
+
+.a-enter-vr-button:hover,
+.a-enter-ar-button:hover {
+  background: var(--bg-glass-hover) !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 16px var(--accent-glow) !important;
 }
 
 /* ---- Responsive ---- */

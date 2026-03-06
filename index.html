@@ -4,125 +4,141 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AR Music Visualizer</title>
+    <title>VR/AR Music Visualizer</title>
     <meta name="description"
-        content="Real-time AR music visualizer — bass pulses, spark particles, and beat rings overlaid on your camera.">
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.js",
-                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.168.0/examples/jsm/"
-            }
-        }
-    </script>
+        content="Immersive VR/AR music visualizer powered by A-Frame — bass pulses, sparks, beat rings, and more in WebXR.">
+
+    <!-- A-Frame (includes Three.js) — must load before components -->
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+
+    <!-- Register A-Frame effect components BEFORE the scene parses -->
+    <script src="effects.js"></script>
+    <script src="effects2.js"></script>
+
     <link rel="stylesheet" href="styles.css" />
 </head>
 
 <body>
 
-    <!-- Camera background -->
+    <!-- Camera background (fallback for non-WebXR browsers) -->
     <video id="camera-feed" autoplay playsinline muted></video>
 
-    <!-- Three.js overlay -->
-    <canvas id="visualizer"></canvas>
+    <!-- ============================================================
+         A-Frame VR/AR Scene
+         - embedded: respects CSS sizing instead of forcing fullscreen
+         - webxr: enables AR mode with DOM overlay for UI
+         - renderer alpha: transparent background so camera feed shows through
+         - vr-mode-ui / ar button: built-in Enter VR / Enter AR buttons
+         ============================================================ -->
+    <a-scene
+        id="aframe-scene"
+        embedded
+        webxr="optionalFeatures: dom-overlay, local-floor, bounded-floor; overlayElement: #dom-overlay"
+        renderer="alpha: true; antialias: true; colorManagement: true; sortObjects: true"
+        vr-mode-ui="enabled: true"
+        background="transparent: true"
+        audio-driver
+    >
+        <!-- Effect entities — each has an A-Frame component that manages Three.js objects -->
+        <a-entity id="fx-bass"     position="0 1.5 -4"   bass-pulse></a-entity>
+        <a-entity id="fx-sparks"   position="0 1.5 -4"   high-sparks></a-entity>
+        <a-entity id="fx-rings"    position="0 1.5 -4"   beat-ring></a-entity>
+        <a-entity id="fx-spectrum" position="0 1.5 -4"   spectrum-ring></a-entity>
+        <a-entity id="fx-tunnel"   position="0 1.5 0"    waveform-tunnel></a-entity>
+        <a-entity id="fx-terrain"  position="0 -0.5 -5"  frequency-terrain></a-entity>
+        <a-entity id="fx-field"    position="0 1.0 0"    ambient-field></a-entity>
 
-    <!-- Status badge -->
-    <div id="viz-badge"><span class="dot"></span>LIVE AR</div>
+        <!-- Ambient light -->
+        <a-entity light="type: ambient; color: #ffffff; intensity: 0.6"></a-entity>
 
-    <!-- Welcome / file picker screen -->
-    <div id="welcome-screen">
-        <h1 class="welcome-title">AR Music Visualizer</h1>
-        <p class="welcome-subtitle">Pick a song or drop your own to see music come alive in AR</p>
+        <!-- Camera rig — look-controls for mouse/touch, wasd for keyboard -->
+        <a-entity id="camera-rig" position="0 0 0">
+            <a-entity camera look-controls="pointerLockEnabled: false" wasd-controls position="0 1.6 0"></a-entity>
+        </a-entity>
 
-        <!-- Song library (loaded from songs.json) -->
-        <div id="song-library">
-            <div id="song-library-title">🎧 Available Songs</div>
-            <div id="song-list">
-                <!-- Populated via JS -->
-                <div class="song-loading">Loading songs…</div>
+    </a-scene>
+
+    <!-- ============================================================
+         DOM Overlay — visible in normal mode AND WebXR AR mode
+         Everything UI-related must be inside this container so it
+         remains visible when the browser enters immersive AR.
+         ============================================================ -->
+    <div id="dom-overlay">
+
+        <!-- Status badge -->
+        <div id="viz-badge"><span class="dot"></span>VR/AR LIVE</div>
+
+        <!-- Welcome / file picker screen -->
+        <div id="welcome-screen">
+            <h1 class="welcome-title">VR/AR Music Visualizer</h1>
+            <p class="welcome-subtitle">Pick a song or drop your own — experience music in VR &amp; AR</p>
+
+            <!-- Song library -->
+            <div id="song-library">
+                <div id="song-library-title">🎧 Available Songs</div>
+                <div id="song-list">
+                    <div class="song-loading">Loading songs…</div>
+                </div>
+            </div>
+
+            <div class="or-divider"><span>or upload your own</span></div>
+
+            <label for="file-input" id="drop-zone" class="drop-zone">
+                <div class="drop-zone-icon">🎵</div>
+                <div class="drop-zone-text">Drop audio file here</div>
+                <div class="drop-zone-hint">click to browse · MP3, WAV, OGG, FLAC</div>
+            </label>
+
+            <input type="file" id="file-input" accept="audio/*" />
+
+            <p class="vr-hint">🥽 Use the VR/AR button (bottom-right) to enter immersive mode</p>
+        </div>
+
+        <!-- Overlay UI -->
+        <div id="ui-overlay">
+
+            <!-- Song info -->
+            <div id="song-info">
+                <div id="song-name">—</div>
+                <div id="song-time">0:00 / 0:00</div>
+            </div>
+
+            <!-- Seek bar -->
+            <div id="seek-bar-wrap">
+                <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1" />
+            </div>
+
+            <!-- Effect toggles -->
+            <div id="effects-tray">
+                <button id="btn-bass" class="fx-btn active" title="Bass Pulse">🟣 Bass</button>
+                <button id="btn-sparks" class="fx-btn active" title="High-Pitch Sparks">✨ Sparks</button>
+                <button id="btn-rings" class="fx-btn active" title="Beat Rings">💫 Rings</button>
+                <button id="btn-spectrum" class="fx-btn active" title="Spectrum Ring">🌈 Spectrum</button>
+                <button id="btn-tunnel" class="fx-btn active" title="Waveform Tunnel">🌀 Tunnel</button>
+                <button id="btn-terrain" class="fx-btn active" title="Frequency Terrain">🏔️ Terrain</button>
+                <button id="btn-field" class="fx-btn active" title="Ambient Field">🌌 Field</button>
             </div>
         </div>
 
-        <div class="or-divider"><span>or upload your own</span></div>
+        <!-- Controls -->
+        <div id="controls">
+            <button id="btn-play" class="ctrl-btn" title="Play / Pause">▶</button>
 
-        <label for="file-input" id="drop-zone" class="drop-zone">
-            <div class="drop-zone-icon">🎵</div>
-            <div class="drop-zone-text">Drop audio file here</div>
-            <div class="drop-zone-hint">click to browse · MP3, WAV, OGG, FLAC</div>
-        </label>
+            <div class="ctrl-divider"></div>
 
-        <input type="file" id="file-input" accept="audio/*" />
-    </div>
+            <div class="volume-wrap">
+                <span>🔊</span>
+                <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.8" />
+            </div>
 
-    <!-- Overlay UI -->
-    <div id="ui-overlay">
+            <div class="ctrl-divider"></div>
 
-        <!-- Song info -->
-        <div id="song-info">
-            <div id="song-name">—</div>
-            <div id="song-time">0:00 / 0:00</div>
+            <button id="btn-new" class="ctrl-btn" title="Load new song">📂</button>
         </div>
-
-        <!-- Seek bar -->
-        <div id="seek-bar-wrap">
-            <input type="range" id="seek-bar" min="0" max="100" value="0" step="0.1" />
-        </div>
-
-        <!-- Effect toggles tray -->
-        <div id="effects-tray">
-            <button id="btn-bass" class="fx-btn active" title="Bass Pulse">🟣 Bass</button>
-            <button id="btn-sparks" class="fx-btn active" title="High-Pitch Sparks">✨ Sparks</button>
-            <button id="btn-rings" class="fx-btn active" title="Beat Rings">💫 Rings</button>
-            <button id="btn-spectrum" class="fx-btn active" title="Spectrum Ring">🌈 Spectrum</button>
-            <button id="btn-tunnel" class="fx-btn active" title="Waveform Tunnel">🌀 Tunnel</button>
-            <button id="btn-terrain" class="fx-btn active" title="Frequency Terrain">🏔️ Terrain</button>
-            <button id="btn-field" class="fx-btn active" title="Ambient Field">🌌 Field</button>
-        </div>
-    </div>
-
-    <!-- Controls -->
-    <div id="controls">
-        <button id="btn-play" class="ctrl-btn" title="Play / Pause">▶</button>
-
-        <div class="ctrl-divider"></div>
-
-        <div class="volume-wrap">
-            <span>🔊</span>
-            <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.8" />
-        </div>
-
-        <div class="ctrl-divider"></div>
-
-        <button id="btn-new" class="ctrl-btn" title="Load new song">📂</button>
-    </div>
 
     </div>
 
-    <!-- Inline fallback: ensures file picker works even if module scripts fail -->
-    <script>
-        // This runs immediately, no module dependency
-        document.addEventListener('DOMContentLoaded', function () {
-            console.log('[AR Visualizer] Page loaded, binding fallback listeners...');
-            var dropZone = document.getElementById('drop-zone');
-            var fileInput = document.getElementById('file-input');
-
-            // Extra click handler as backup (label should handle it, but just in case)
-            if (dropZone && fileInput) {
-                dropZone.addEventListener('click', function (e) {
-                    console.log('[AR Visualizer] Drop zone clicked');
-                    fileInput.click();
-                });
-            }
-
-            if (fileInput) {
-                fileInput.addEventListener('change', function (e) {
-                    console.log('[AR Visualizer] File selected:', e.target.files[0] && e.target.files[0].name);
-                });
-            }
-        });
-    </script>
-
-    <!-- Main app (module) -->
+    <!-- Main app (ES module — manages audio + UI) -->
     <script type="module" src="app.js"></script>
 
 </body>
