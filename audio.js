@@ -44,20 +44,45 @@ export class AudioEngine {
      */
     loadFile(file) {
         this.init();
-
-        // Tear down previous source
-        if (this.source) {
-            this.source.disconnect();
-        }
-        if (this.audioElement) {
-            this.audioElement.pause();
-            URL.revokeObjectURL(this.audioElement.src);
-        }
+        this._teardown();
 
         this.audioElement = new Audio();
         this.audioElement.crossOrigin = 'anonymous';
         this.audioElement.src = URL.createObjectURL(file);
 
+        this._wireSource();
+    }
+
+    /**
+     * Load audio from a URL (for server-hosted songs).
+     * @param {string} url
+     */
+    loadURL(url) {
+        this.init();
+        this._teardown();
+
+        this.audioElement = new Audio();
+        this.audioElement.crossOrigin = 'anonymous';
+        this.audioElement.src = url;
+
+        this._wireSource();
+    }
+
+    /** Tear down previous audio source. */
+    _teardown() {
+        if (this.source) {
+            this.source.disconnect();
+        }
+        if (this.audioElement) {
+            this.audioElement.pause();
+            if (this.audioElement.src.startsWith('blob:')) {
+                URL.revokeObjectURL(this.audioElement.src);
+            }
+        }
+    }
+
+    /** Connect the audio element to the analyser graph. */
+    _wireSource() {
         this.source = this.ctx.createMediaElementSource(this.audioElement);
         this.source.connect(this.analyser);
         this.analyser.connect(this.ctx.destination);

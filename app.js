@@ -23,6 +23,9 @@ class App {
         // --- UI bindings first (so clicks work immediately) ---
         this._bindUI();
 
+        // --- Load song library ---
+        this._loadSongLibrary();
+
         // --- Three.js renderer ---
         const canvas = document.getElementById('visualizer');
         this.renderer = new Renderer(canvas);
@@ -46,6 +49,54 @@ class App {
         this._startCamera().catch((err) =>
             console.warn('Camera init failed:', err)
         );
+    }
+
+    /* ---------------------------------------------------------------- */
+    /*  Song Library                                                      */
+    /* ---------------------------------------------------------------- */
+
+    async _loadSongLibrary() {
+        const songList = document.getElementById('song-list');
+        try {
+            const res = await fetch('./songs.json');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const songs = await res.json();
+
+            if (!songs.length) {
+                songList.innerHTML = '<div class="song-loading">No songs available</div>';
+                return;
+            }
+
+            songList.innerHTML = '';
+            songs.forEach((song, i) => {
+                const card = document.createElement('div');
+                card.className = 'song-card';
+                card.innerHTML = `
+                    <div class="song-card-icon">🎵</div>
+                    <div class="song-card-info">
+                        <div class="song-card-title">${song.title}</div>
+                        <div class="song-card-meta">${song.file.split('/').pop()}</div>
+                    </div>
+                    <div class="song-card-play">▶</div>
+                `;
+                card.addEventListener('click', () => {
+                    this._loadSongFromURL(song.file, song.title);
+                });
+                songList.appendChild(card);
+            });
+
+            console.log(`[AR Visualizer] Loaded ${songs.length} songs from library`);
+        } catch (err) {
+            console.warn('[AR Visualizer] Could not load songs.json:', err);
+            songList.innerHTML = '<div class="song-loading">Could not load song library</div>';
+        }
+    }
+
+    _loadSongFromURL(url, title) {
+        this.audio.loadURL(url);
+        this.audio.play();
+        this._songLoaded = true;
+        this._showPlayer(title);
     }
 
     /* ---------------------------------------------------------------- */
@@ -205,7 +256,11 @@ class App {
         this.audio.play();
         this._songLoaded = true;
 
-        // Update UI
+        const name = file.name.replace(/\.[^.]+$/, '');
+        this._showPlayer(name);
+    }
+
+    _showPlayer(title) {
         document.getElementById('welcome-screen').classList.add('hidden');
         document.getElementById('controls').classList.add('visible');
         document.getElementById('song-info').classList.add('visible');
@@ -213,9 +268,7 @@ class App {
         document.getElementById('viz-badge').classList.add('visible');
         document.getElementById('effects-tray').classList.add('visible');
 
-        const name = file.name.replace(/\.[^.]+$/, '');
-        document.getElementById('song-name').textContent = name;
-
+        document.getElementById('song-name').textContent = title;
         this._updatePlayBtn();
     }
 

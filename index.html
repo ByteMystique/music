@@ -32,12 +32,23 @@
     <!-- Welcome / file picker screen -->
     <div id="welcome-screen">
         <h1 class="welcome-title">AR Music Visualizer</h1>
-        <p class="welcome-subtitle">Drop a song to see your music come alive in AR</p>
+        <p class="welcome-subtitle">Pick a song or drop your own to see music come alive in AR</p>
+
+        <!-- Song library (loaded from songs.json) -->
+        <div id="song-library">
+            <div id="song-library-title">🎧 Available Songs</div>
+            <div id="song-list">
+                <!-- Populated via JS -->
+                <div class="song-loading">Loading songs…</div>
+            </div>
+        </div>
+
+        <div class="or-divider"><span>or upload your own</span></div>
 
         <label for="file-input" id="drop-zone" class="drop-zone">
             <div class="drop-zone-icon">🎵</div>
             <div class="drop-zone-text">Drop audio file here</div>
-            <div class="drop-zone-hint">or click to browse · MP3, WAV, OGG, FLAC</div>
+            <div class="drop-zone-hint">click to browse · MP3, WAV, OGG, FLAC</div>
         </label>
 
         <input type="file" id="file-input" accept="audio/*" />
