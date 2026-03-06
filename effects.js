@@ -202,6 +202,31 @@
                 // Gravity
                 this.velocities[i3 + 1] -= 1.8 * dt;
 
+                // Hand / cursor attraction (velocity-based)
+                var hp = window.handPositions;
+                if (hp) {
+                    var attractors = [];
+                    if (hp.left) attractors.push(hp.left);
+                    if (hp.right) attractors.push(hp.right);
+                    if (hp.cursor) attractors.push(hp.cursor);
+                    var localHand = new THREE.Vector3();
+                    for (var h = 0; h < attractors.length; h++) {
+                        localHand.copy(attractors[h]);
+                        this.el.object3D.worldToLocal(localHand);
+                        var dx = localHand.x - this.positions[i3];
+                        var dy = localHand.y - this.positions[i3 + 1];
+                        var dz = localHand.z - this.positions[i3 + 2];
+                        var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                        if (dist < 2.5 && dist > 0.1) {
+                            var force = 4.0 / (dist * dist);
+                            force = Math.min(force, 6.0);
+                            this.velocities[i3]     += (dx / dist) * force * dt;
+                            this.velocities[i3 + 1] += (dy / dist) * force * dt;
+                            this.velocities[i3 + 2] += (dz / dist) * force * dt;
+                        }
+                    }
+                }
+
                 // Fade out
                 var lifeRatio = Math.max(0, this.lifetimes[i] / 1.5);
                 this.alphas[i] = lifeRatio;

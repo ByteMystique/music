@@ -348,6 +348,34 @@
                 this.sizes[i] = 0.3 + Math.random() * 0.3 + (beat ? 0.6 : 0) + bass * 0.4;
             }
 
+            // Hand / cursor attraction (position-based)
+            var hp = window.handPositions;
+            if (hp) {
+                var attractors = [];
+                if (hp.left) attractors.push(hp.left);
+                if (hp.right) attractors.push(hp.right);
+                if (hp.cursor) attractors.push(hp.cursor);
+                var localHand = new THREE.Vector3();
+                for (var h = 0; h < attractors.length; h++) {
+                    localHand.copy(attractors[h]);
+                    this.el.object3D.worldToLocal(localHand);
+                    for (var j = 0; j < this.count; j++) {
+                        var j3 = j * 3;
+                        var dx = localHand.x - this.positions[j3];
+                        var dy = localHand.y - this.positions[j3 + 1];
+                        var dz = localHand.z - this.positions[j3 + 2];
+                        var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                        if (dist < 4.0 && dist > 0.1) {
+                            var strength = 1.0 - (dist / 4.0);
+                            strength = strength * strength * 0.35;
+                            this.positions[j3]     += dx * strength;
+                            this.positions[j3 + 1] += dy * strength;
+                            this.positions[j3 + 2] += dz * strength;
+                        }
+                    }
+                }
+            }
+
             this.points.geometry.attributes.position.needsUpdate = true;
             this.points.geometry.attributes.size.needsUpdate = true;
         },

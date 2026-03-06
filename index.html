@@ -14,6 +14,7 @@
     <!-- Register A-Frame effect components BEFORE the scene parses -->
     <script src="effects.js"></script>
     <script src="effects2.js"></script>
+    <script src="hand-interaction.js"></script>
 
     <link rel="stylesheet" href="styles.css" />
 </head>
@@ -50,6 +51,25 @@
 
         <!-- Ambient light -->
         <a-entity light="type: ambient; color: #ffffff; intensity: 0.6"></a-entity>
+
+        <!-- VR Controllers / Hand Tracking -->
+        <a-entity id="left-hand"
+            hand-controls="hand: left; handModelStyle: lowPoly; color: #7c3aed"
+            hand-visualizer="hand: left"
+            hand-trail="hand: left; color: #7c3aed"
+            haptic-beat
+            bass-punch="target: #fx-bass">
+        </a-entity>
+        <a-entity id="right-hand"
+            hand-controls="hand: right; handModelStyle: lowPoly; color: #a855f7"
+            hand-visualizer="hand: right"
+            hand-trail="hand: right; color: #a855f7"
+            haptic-beat
+            bass-punch="target: #fx-bass">
+        </a-entity>
+
+        <!-- Desktop mouse cursor interaction (non-VR fallback) -->
+        <a-entity desktop-cursor></a-entity>
 
         <!-- Camera rig — look-controls for mouse/touch, wasd for keyboard -->
         <a-entity id="camera-rig" position="0 0 0">
